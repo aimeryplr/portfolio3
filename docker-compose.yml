@@ -1,0 +1,44 @@
+# Self-hosted deployment, driven by Dokploy (sourceType: git).
+#
+# The Traefik routing lives here rather than in Dokploy's domain table, so the
+# whole deployment is reviewable in this repository. Dokploy only injects labels
+# for domains registered in its own database; none are, so these stay untouched.
+#
+# The host list starts at portfolio.aimerypellerin.fr on purpose: the apex still
+# points at Netlify, and asking Let's Encrypt for a certificate it cannot
+# validate burns the five-failures-per-hour budget. The apex and www join this
+# rule in the same change that switches their DNS.
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - HOST=0.0.0.0
+      - PORT=4321
+      # Read at runtime by src/pages/api/contact.ts. Set in Dokploy, never here:
+      # the contact route answers with a clear error while they are empty.
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - CONTACT_TO_EMAIL=${CONTACT_TO_EMAIL:-}
+      - CONTACT_FROM_EMAIL=${CONTACT_FROM_EMAIL:-}
+    networks:
+      - dokploy-network
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      # :80 exists only to send visitors to :443
+      - traefik.http.routers.portfolio-web.rule=Host(`portfolio.aimerypellerin.fr`)
+      - traefik.http.routers.portfolio-web.entrypoints=web
+      - traefik.http.routers.portfolio-web.middlewares=redirect-to-https@file
+      - traefik.http.routers.portfolio-web.service=portfolio
+      - traefik.http.routers.portfolio-websecure.rule=Host(`portfolio.aimerypellerin.fr`)
+      - traefik.http.routers.portfolio-websecure.entrypoints=websecure
+      - traefik.http.routers.portfolio-websecure.tls.certresolver=letsencrypt
+      - traefik.http.routers.portfolio-websecure.service=portfolio
+      - traefik.http.services.portfolio.loadbalancer.server.port=4321
+
+networks:
+  dokploy-network:
+    external: true
