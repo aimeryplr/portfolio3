@@ -37,6 +37,31 @@ services:
       - traefik.http.routers.portfolio-websecure.entrypoints=websecure
       - traefik.http.routers.portfolio-websecure.tls.certresolver=letsencrypt
       - traefik.http.routers.portfolio-websecure.service=portfolio
+      # The apex gets its own routers rather than joining the rule above, so
+      # its certificate order stays independent of portfolio.aimerypellerin.fr.
+      - traefik.http.routers.portfolio-apex.rule=Host(`aimerypellerin.fr`)
+      - traefik.http.routers.portfolio-apex.entrypoints=websecure
+      - traefik.http.routers.portfolio-apex.tls.certresolver=letsencrypt
+      - traefik.http.routers.portfolio-apex.service=portfolio
+      - traefik.http.routers.portfolio-apex-web.rule=Host(`aimerypellerin.fr`)
+      - traefik.http.routers.portfolio-apex-web.entrypoints=web
+      - traefik.http.routers.portfolio-apex-web.middlewares=redirect-to-https@file
+      - traefik.http.routers.portfolio-apex-web.service=portfolio
+      # www redirects to the apex, as Netlify did, so the site keeps one address.
+      # The doubled dollar escapes compose interpolation: Traefik must receive a
+      # literal group reference, not an empty string.
+      - traefik.http.middlewares.portfolio-www.redirectregex.regex=^https?://www\.aimerypellerin\.fr/(.*)
+      - traefik.http.middlewares.portfolio-www.redirectregex.replacement=https://aimerypellerin.fr/$${1}
+      - traefik.http.middlewares.portfolio-www.redirectregex.permanent=true
+      - traefik.http.routers.portfolio-www.rule=Host(`www.aimerypellerin.fr`)
+      - traefik.http.routers.portfolio-www.entrypoints=websecure
+      - traefik.http.routers.portfolio-www.tls.certresolver=letsencrypt
+      - traefik.http.routers.portfolio-www.middlewares=portfolio-www
+      - traefik.http.routers.portfolio-www.service=portfolio
+      - traefik.http.routers.portfolio-www-web.rule=Host(`www.aimerypellerin.fr`)
+      - traefik.http.routers.portfolio-www-web.entrypoints=web
+      - traefik.http.routers.portfolio-www-web.middlewares=redirect-to-https@file
+      - traefik.http.routers.portfolio-www-web.service=portfolio
       - traefik.http.services.portfolio.loadbalancer.server.port=4321
 
 networks:
